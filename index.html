@@ -1,1 +1,2157 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Runeen Foodstuff — Trade & Unit Ledger Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              200: '#fed7aa',
+              500: '#f97316',
+              600: '#ea580c',
+              700: '#c2410c',
+              800: '#9a3412',
+              900: '#7c2d12',
+            },
+            slatex: {
+              850: '#172033',
+              950: '#0b1120',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .no-print,
+      #login-screen,
+      #sidebar,
+      #mobile-header,
+      #action-popup-modal,
+      #master-csv-modal,
+      #loading-overlay {
+        display: none !important;
+      }
+      #app-shell {
+        display: block !important;
+      }
+      main {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+      }
+      .print-section {
+        display: none !important;
+      }
+      body.printing-statement #statement-print-container {
+        display: block !important;
+      }
+      body.printing-ledger #ledger-print-container {
+        display: block !important;
+      }
+      .print-card {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+      }
+      thead {
+        display: table-header-group;
+      }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- ===================================================================== -->
+  <!-- DATA LOADING ANIMATION OVERLAY                                        -->
+  <!-- ===================================================================== -->
+  <div id="loading-overlay" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-950/55 backdrop-blur-xs">
+    <div class="bg-white border border-slate-200 rounded-2xl px-7 py-6 shadow-2xl flex flex-col items-center gap-3.5 max-w-xs w-full mx-4">
+      <div class="relative w-12 h-12">
+        <div class="w-12 h-12 rounded-full border-4 border-brand-100"></div>
+        <div class="w-12 h-12 rounded-full border-4 border-brand-600 border-t-transparent animate-spin absolute inset-0"></div>
+      </div>
+      <div class="text-center">
+        <p id="loading-title" class="text-sm font-bold text-slate-900">Processing Data...</p>
+        <p id="loading-subtitle" class="text-xs text-slate-500 mt-0.5">Syncing with Runeen Foodstuff backend</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- YES / NO ACTION CONFIRMATION POPUP MODAL                              -->
+  <!-- ===================================================================== -->
+  <div id="action-popup-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div id="popup-header-bar" class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span id="popup-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-brand-500 text-white">CONFIRM</span>
+          <h3 id="popup-title" class="text-base font-bold">Confirm Action</h3>
+        </div>
+        <button type="button" id="popup-close-x" class="text-slate-400 hover:text-white transition" aria-label="Close">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-4">
+        <p id="popup-message" class="text-sm text-slate-600">Please review the record details below before confirming:</p>
+
+        <div id="popup-details-box" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="button" id="popup-no-btn" class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-sm transition cursor-pointer">
+            No
+          </button>
+          <button type="button" id="popup-yes-btn" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition cursor-pointer">
+            Yes
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PASSWORD MODAL FOR MASTER BACKEND DB CSV EXPORT                       -->
+  <!-- ===================================================================== -->
+  <div id="master-csv-modal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          <h3 class="text-base font-bold">Export Master Database (CSV)</h3>
+        </div>
+        <button type="button" id="master-csv-close" class="text-slate-400 hover:text-white transition cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="master-csv-form" class="p-6 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Enter the security password to export all backend databases (Units, Transactions, and Audit Logs) as a single CSV file.
+        </p>
+        <div>
+          <label for="master-csv-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+            Security Password
+          </label>
+          <input
+            type="password"
+            id="master-csv-password"
+            required
+            placeholder="Enter password"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm"
+          />
+          <p id="master-csv-error" class="hidden text-xs font-medium text-rose-600 mt-1.5"></p>
+        </div>
+        <div class="flex items-center justify-end gap-2.5 pt-1">
+          <button type="button" id="master-csv-cancel" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-sm font-semibold transition cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition cursor-pointer">
+            Verify & Export CSV
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIN SCREEN                                                          -->
+  <!-- ===================================================================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-brand-950 p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+      <div class="bg-slate-900 px-8 pt-8 pb-7 text-white relative overflow-hidden">
+        <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-brand-500/15 blur-2xl"></div>
+        <div class="flex items-center gap-3.5 relative">
+          <div class="w-12 h-12 rounded-2xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/30 shrink-0">
+            <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+            </svg>
+          </div>
+          <div>
+            <span class="inline-block text-[11px] font-bold uppercase tracking-widest text-brand-400">Trading & Ledger System</span>
+            <h1 class="text-2xl font-extrabold tracking-tight text-white">Runeen Foodstuff</h1>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400 mt-3.5 leading-relaxed">
+          Sign in with your assigned Admin or Developer credentials to manage units, daily AED goods & payments, and monthly statements.
+        </p>
+      </div>
+
+      <form id="login-form" class="p-8 space-y-5">
+        <div>
+          <label for="login-id" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            User ID
+          </label>
+          <input
+            type="text"
+            id="login-id"
+            required
+            placeholder="Enter ID (Ismail or Towhid)"
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-medium transition"
+          />
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+            Password
+          </label>
+          <input
+            type="password"
+            id="login-password"
+            required
+            placeholder="Enter password"
+            class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-medium transition"
+          />
+        </div>
+
+        <div id="login-error" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700"></div>
+
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-brand-600/25 transition cursor-pointer"
+        >
+          Sign In to Portal
+        </button>
+
+        <div class="pt-3 border-t border-slate-100">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Quick Fill Role IDs</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              id="quick-admin-btn"
+              class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/50 transition cursor-pointer"
+            >
+              <div class="text-xs font-bold text-slate-800">Admin ID: Ismail</div>
+              <div class="text-[11px] text-slate-500">Ismail Morshed</div>
+            </button>
+            <button
+              type="button"
+              id="quick-dev-btn"
+              class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/50 transition cursor-pointer"
+            >
+              <div class="text-xs font-bold text-slate-800">Dev ID: Towhid</div>
+              <div class="text-[11px] text-slate-500">MD Towhidul Islam</div>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APPLICATION SHELL                                                -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Mobile Top Header -->
+    <header id="mobile-header" class="lg:hidden sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
+      <div class="flex items-center gap-2.5">
+        <button type="button" id="mobile-menu-btn" class="p-2 rounded-lg text-slate-300 hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <div>
+          <span class="font-extrabold text-sm tracking-tight">Runeen Foodstuff</span>
+          <span id="mobile-role-badge" class="ml-1.5 text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-brand-600 text-white"></span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="mobile-master-csv-btn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+          Master CSV
+        </button>
+        <button type="button" id="mobile-logout-btn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-slate-900 text-slate-200 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <div>
+        <!-- Brand Header -->
+        <div class="px-6 py-5 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-brand-600 flex items-center justify-center shadow-md shadow-brand-600/30">
+              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="font-extrabold text-white text-base leading-tight">Runeen Foodstuff</h2>
+              <p class="text-[11px] text-slate-400">AED Unit Ledger Portal</p>
+            </div>
+          </div>
+          <button type="button" id="close-sidebar-btn" class="lg:hidden text-slate-400 hover:text-white">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Logged In User Card -->
+        <div class="mx-4 mt-4 p-3.5 rounded-2xl bg-slate-800/80 border border-slate-700/70">
+          <div class="flex items-center justify-between gap-2">
+            <span id="sidebar-user-name" class="text-sm font-bold text-white truncate"></span>
+            <span id="sidebar-user-role" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-500/20 text-brand-300 border border-brand-500/30"></span>
+          </div>
+          <div class="text-xs text-slate-400 mt-1 font-mono">ID: <span id="sidebar-user-id" class="text-slate-200"></span></div>
+          <div id="backend-status-pill" class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="backend-status-text">Google Sheets Connected</span>
+          </div>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="px-3 mt-5 space-y-1">
+          <button type="button" data-tab="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+            </svg>
+            Dashboard
+          </button>
+
+          <button type="button" data-tab="units" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+            </svg>
+            Units Directory
+          </button>
+
+          <button type="button" data-tab="ledger" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+            Daily Entry & Ledger
+          </button>
+
+          <button type="button" data-tab="statement" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+            </svg>
+            Monthly Statement
+          </button>
+
+          <button type="button" data-tab="audit" id="nav-audit-btn" class="hidden nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer">
+            <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Developer Audit Logs
+          </button>
+        </nav>
+      </div>
+
+      <!-- Bottom Actions -->
+      <div class="p-4 border-t border-slate-800 space-y-2">
+        <button
+          type="button"
+          id="sidebar-refresh-btn"
+          class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+          Refresh Sheet Data
+        </button>
+
+        <button
+          type="button"
+          id="sidebar-logout-btn"
+          class="w-full py-2 px-3 rounded-xl bg-rose-600/15 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+          </svg>
+          Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1440px] mx-auto w-full">
+
+      <!-- Desktop Top Bar -->
+      <div class="hidden lg:flex items-center justify-between mb-6 pb-4 border-b border-slate-200 no-print">
+        <div>
+          <h1 id="page-title" class="text-2xl font-extrabold text-slate-900 tracking-tight">Dashboard</h1>
+          <p id="page-subtitle" class="text-xs text-slate-500 mt-0.5">Runeen Foodstuff — Real-time AED goods supplied, paid & due tracking</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            id="top-master-csv-btn"
+            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm flex items-center gap-2 transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            Master DB CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- TAB 1: DASHBOARD                                                  -->
+      <!-- ================================================================= -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Registered Units</div>
+            <div id="kpi-units-count" class="text-2xl font-extrabold text-slate-900 mt-1.5 tabular-nums">0</div>
+            <div class="text-xs text-slate-500 mt-1">Active trading units</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Goods Taken</div>
+            <div id="kpi-total-taken" class="text-2xl font-extrabold text-brand-700 mt-1.5 tabular-nums">0.00 AED</div>
+            <div class="text-xs text-slate-500 mt-1">All-time supplied value</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Paid</div>
+            <div id="kpi-total-paid" class="text-2xl font-extrabold text-emerald-700 mt-1.5 tabular-nums">0.00 AED</div>
+            <div class="text-xs text-slate-500 mt-1">All-time payments received</div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Total Due Amount</div>
+            <div id="kpi-total-due" class="text-2xl font-extrabold text-rose-700 mt-1.5 tabular-nums">0.00 AED</div>
+            <div class="text-xs text-slate-500 mt-1">Net outstanding balance</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Unit Balance Overview (AED)</h2>
+              <p class="text-xs text-slate-500">Summary of Goods Taken, Paid, and Due Amount per Unit</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Unit Name</th>
+                  <th class="py-3 px-4">Mobile</th>
+                  <th class="py-3 px-4">Email</th>
+                  <th class="py-3 px-4 text-right">Goods Taken (AED)</th>
+                  <th class="py-3 px-4 text-right">Paid (AED)</th>
+                  <th class="py-3 px-4 text-right">Due Amount (AED)</th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-unit-summary-body" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 2: UNITS DIRECTORY                                            -->
+      <!-- ================================================================= -->
+      <section id="tab-units" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Add / Edit Unit Form -->
+          <div class="lg:col-span-4">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs sticky top-6">
+              <div class="flex items-center justify-between mb-4">
+                <h2 id="unit-form-title" class="text-base font-bold text-slate-900">Add New Unit</h2>
+                <button type="button" id="unit-cancel-edit-btn" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+                  Cancel Edit
+                </button>
+              </div>
+
+              <form id="unit-form" class="space-y-4">
+                <input type="hidden" id="unit-edit-id" />
+
+                <div>
+                  <label for="unit-name" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Unit Name *
+                  </label>
+                  <input type="text" id="unit-name" required placeholder="e.g. Al Barsha Branch" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm" />
+                </div>
+
+                <div>
+                  <label for="unit-address" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Address *
+                  </label>
+                  <input type="text" id="unit-address" required placeholder="Street, Area, Emirate" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm" />
+                </div>
+
+                <div>
+                  <label for="unit-mobile" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Mobile *
+                  </label>
+                  <input type="text" id="unit-mobile" required placeholder="e.g. 0501234567" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-mono" />
+                </div>
+
+                <div>
+                  <label for="unit-email" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
+                    Email *
+                  </label>
+                  <input type="email" id="unit-email" required placeholder="unit@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm" />
+                </div>
+
+                <button type="submit" id="unit-submit-btn" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition cursor-pointer">
+                  Save Unit
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Units Table -->
+          <div class="lg:col-span-8">
+            <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+              <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Registered Units</h2>
+                  <p class="text-xs text-slate-500">Manage unit contact details and live AED balances</p>
+                </div>
+                <input type="text" id="unit-search-input" placeholder="Search unit, mobile, email..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-full sm:w-60 outline-none focus:border-brand-600" />
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <th class="py-3 px-4">Unit</th>
+                      <th class="py-3 px-4">Address</th>
+                      <th class="py-3 px-4">Mobile</th>
+                      <th class="py-3 px-4">Email</th>
+                      <th class="py-3 px-4 text-right">Due Amount (AED)</th>
+                      <th class="py-3 px-4 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="units-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 3: DAILY ENTRY & TRANSACTION LEDGER                           -->
+      <!-- ================================================================= -->
+      <section id="tab-ledger" class="tab-panel hidden space-y-6">
+        <!-- Add / Edit Transaction Card -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs no-print">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 id="tx-form-title" class="text-base font-bold text-slate-900">Record Daily Goods & Payment (AED)</h2>
+              <p class="text-xs text-slate-500">Enter date, unit, goods taken in AED, and paid amount in AED</p>
+            </div>
+            <button type="button" id="tx-cancel-edit-btn" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+              Cancel Edit
+            </button>
+          </div>
+
+          <form id="tx-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+            <input type="hidden" id="tx-edit-id" />
+
+            <div>
+              <label for="tx-date" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Date *</label>
+              <input type="date" id="tx-date" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 outline-none text-sm" />
+            </div>
+
+            <div>
+              <label for="tx-unit" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Unit *</label>
+              <select id="tx-unit" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 outline-none text-sm bg-white"></select>
+            </div>
+
+            <div>
+              <label for="tx-goods-taken" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Goods Taken (AED)</label>
+              <input type="number" step="0.01" min="0" id="tx-goods-taken" placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 outline-none text-sm tabular-nums" />
+            </div>
+
+            <div>
+              <label for="tx-paid" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Paid (AED)</label>
+              <input type="number" step="0.01" min="0" id="tx-paid" placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 outline-none text-sm tabular-nums" />
+            </div>
+
+            <div>
+              <label for="tx-remarks" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Remarks</label>
+              <input type="text" id="tx-remarks" placeholder="Invoice / Cash / Bank" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 outline-none text-sm" />
+            </div>
+
+            <div>
+              <button type="submit" id="tx-submit-btn" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-sm transition cursor-pointer">
+                Add Entry
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Transaction Ledger Table (Printable & CSV Exportable) -->
+        <div id="ledger-print-container" class="print-section bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden print-card">
+          <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Transaction Ledger</h2>
+              <p class="text-xs text-slate-500">All daily goods supplied, paid amounts, and due balances</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 no-print">
+              <button
+                type="button"
+                id="ledger-export-csv-btn"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                Export CSV
+              </button>
+
+              <button
+                type="button"
+                id="ledger-print-a4-btn"
+                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                </svg>
+                Print A4
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="px-6 py-3.5 bg-slate-50/80 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 no-print">
+            <select id="ledger-filter-unit" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium outline-none">
+              <option value="ALL">All Units</option>
+            </select>
+
+            <input type="date" id="ledger-filter-from" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none" title="From Date" />
+            <input type="date" id="ledger-filter-to" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none" title="To Date" />
+            <input type="text" id="ledger-filter-search" placeholder="Search unit or remarks..." class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none" />
+
+            <button type="button" id="ledger-reset-filters-btn" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition cursor-pointer">
+              Reset Filters
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4 cursor-pointer select-none" data-sort="date">Date</th>
+                  <th class="py-3 px-4 cursor-pointer select-none" data-sort="unitName">Unit</th>
+                  <th class="py-3 px-4 text-right cursor-pointer select-none" data-sort="goodsTaken">Goods Taken (AED)</th>
+                  <th class="py-3 px-4 text-right cursor-pointer select-none" data-sort="paidAmount">Paid (AED)</th>
+                  <th class="py-3 px-4 text-right">Due Amount (AED)</th>
+                  <th class="py-3 px-4">Remarks</th>
+                  <th id="ledger-audit-col-header" class="hidden py-3 px-4">Added By & Timestamp</th>
+                  <th class="py-3 px-4 text-center no-print">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ledger-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              <tfoot id="ledger-table-foot" class="bg-slate-50 border-t-2 border-slate-200 font-bold text-sm"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 4: MONTHLY & DAILY UNIT-WISE STATEMENT                        -->
+      <!-- ================================================================= -->
+      <section id="tab-statement" class="tab-panel hidden space-y-6">
+        <!-- Statement Controls -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-xs no-print">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+            <div>
+              <label for="stmt-mode" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Statement Mode</label>
+              <select id="stmt-mode" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium outline-none">
+                <option value="single-unit">Single Unit Monthly Statement</option>
+                <option value="daily-unit-wise">Daily Unit-Wise Summary (All Units)</option>
+              </select>
+            </div>
+
+            <div id="stmt-unit-wrapper">
+              <label for="stmt-unit" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Select Unit</label>
+              <select id="stmt-unit" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium outline-none"></select>
+            </div>
+
+            <div id="stmt-month-wrapper">
+              <label for="stmt-month" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Select Month</label>
+              <input type="month" id="stmt-month" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium outline-none" />
+            </div>
+
+            <div id="stmt-date-wrapper" class="hidden">
+              <label for="stmt-specific-date" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Specific Date (Optional)</label>
+              <input type="date" id="stmt-specific-date" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-medium outline-none" />
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="button" id="stmt-generate-btn" class="flex-1 py-2.5 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm transition cursor-pointer">
+                Generate
+              </button>
+              <button type="button" id="stmt-export-csv-btn" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer">
+                CSV
+              </button>
+              <button type="button" id="stmt-print-a4-btn" class="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition cursor-pointer">
+                Print A4
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Printable Statement Sheet -->
+        <div id="statement-print-container" class="print-section bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-8 shadow-xs print-card">
+          <div class="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-slate-200">
+            <div>
+              <span class="text-[11px] font-extrabold uppercase tracking-widest text-brand-600">Runeen Foodstuff</span>
+              <h2 id="stmt-heading" class="text-xl font-extrabold text-slate-900 mt-0.5">Monthly Unit Statement</h2>
+              <p id="stmt-subheading" class="text-xs text-slate-500 mt-1"></p>
+            </div>
+            <div class="text-right text-xs text-slate-500">
+              <div>Generated: <span id="stmt-generated-at" class="font-mono text-slate-700"></span></div>
+              <div>Currency: <span class="font-bold text-slate-800">AED</span></div>
+            </div>
+          </div>
+
+          <!-- Summary Strip -->
+          <div id="stmt-summary-cards" class="grid grid-cols-1 sm:grid-cols-4 gap-3 my-5"></div>
+
+          <!-- Statement Table -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead id="stmt-table-head" class="bg-slate-50 border-y border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500"></thead>
+              <tbody id="stmt-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+              <tfoot id="stmt-table-foot" class="bg-slate-50 border-t-2 border-slate-300 font-bold text-sm"></tfoot>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================= -->
+      <!-- TAB 5: DEVELOPER AUDIT LOGS (DEVELOPER ONLY)                      -->
+      <!-- ================================================================= -->
+      <section id="tab-audit" class="tab-panel hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">System Audit Logs (Add / Edit / Delete Timestamps)</h2>
+              <p class="text-xs text-slate-500">Complete chronological history of every data change with exact date, time, and user ID</p>
+            </div>
+            <input type="text" id="audit-search-input" placeholder="Filter by ID, action, or unit..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-xs w-full sm:w-64 outline-none focus:border-brand-600" />
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <th class="py-3 px-4">Date & Time</th>
+                  <th class="py-3 px-4">Action</th>
+                  <th class="py-3 px-4">Type</th>
+                  <th class="py-3 px-4">User ID</th>
+                  <th class="py-3 px-4">Details</th>
+                </tr>
+              </thead>
+              <tbody id="audit-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // =======================================================================
+    // CONFIGURATION: PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL HERE
+    // =======================================================================
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzbQk5q-9NYxT29BT6q47F6hC_jvMKxD4kSwm5UNK05lwPWo1wSKPN07ljMlr01HP7B/exec';
+
+    const state = {
+      user: null,
+      units: [],
+      transactions: [],
+      auditLogs: [],
+      activeTab: 'dashboard',
+      ledgerSort: { field: 'date', dir: 'desc' },
+      pendingConfirmCallback: null
+    };
+
+    // -----------------------------------------------------------------------
+    // HELPER & FORMATTING FUNCTIONS
+    // -----------------------------------------------------------------------
+    function isAppsScriptConfigured() {
+      return Boolean(APPS_SCRIPT_URL) && !APPS_SCRIPT_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID');
+    }
+
+    function formatAED(num) {
+      const val = Number(num || 0);
+      return val.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + ' AED';
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function formatNowTimestamp() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      let hours = now.getHours();
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const seconds = String(now.getSeconds()).padStart(2, '0');
+      const ampm = hours >= 12 ? 'PM' : 'AM';
+      hours = hours % 12;
+      if (hours === 0) hours = 12;
+      const hh = String(hours).padStart(2, '0');
+      return `${dd}/${mm}/${yyyy} ${hh}:${minutes}:${seconds} ${ampm}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showLoading(title = 'Processing Data...', subtitle = 'Syncing with Runeen Foodstuff backend') {
+      document.getElementById('loading-title').textContent = title;
+      document.getElementById('loading-subtitle').textContent = subtitle;
+      const el = document.getElementById('loading-overlay');
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function hideLoading() {
+      const el = document.getElementById('loading-overlay');
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    async function runWithLoading(title, subtitle, fn) {
+      showLoading(title, subtitle);
+      try {
+        return await fn();
+      } finally {
+        hideLoading();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // YES / NO CONFIRMATION POPUP
+    // -----------------------------------------------------------------------
+    function openConfirmPopup({ badge = 'CONFIRM', badgeClass = 'bg-brand-500 text-white', title = 'Confirm Action', message = '', rows = [], onYes = null }) {
+      document.getElementById('popup-badge').textContent = badge;
+      document.getElementById('popup-badge').className = `px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${badgeClass}`;
+      document.getElementById('popup-title').textContent = title;
+      document.getElementById('popup-message').textContent = message;
+
+      const box = document.getElementById('popup-details-box');
+      box.innerHTML = rows.map(r => `
+        <div class="flex items-start justify-between gap-4 py-1 border-b border-slate-200/70 last:border-b-0">
+          <span class="font-semibold text-slate-500 shrink-0">${escapeHtml(r.label)}</span>
+          <span class="font-bold text-slate-900 text-right break-all">${escapeHtml(r.value)}</span>
+        </div>
+      `).join('');
+
+      state.pendingConfirmCallback = onYes;
+
+      const modal = document.getElementById('action-popup-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeConfirmPopup() {
+      state.pendingConfirmCallback = null;
+      const modal = document.getElementById('action-popup-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('popup-no-btn').addEventListener('click', closeConfirmPopup);
+    document.getElementById('popup-close-x').addEventListener('click', closeConfirmPopup);
+    document.getElementById('popup-yes-btn').addEventListener('click', async () => {
+      const cb = state.pendingConfirmCallback;
+      closeConfirmPopup();
+      if (typeof cb === 'function') {
+        await cb();
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // GOOGLE APPS SCRIPT API CLIENT
+    // -----------------------------------------------------------------------
+    async function callAppsScriptPost(payload) {
+      if (!isAppsScriptConfigured()) {
+        throw new Error('Please set your deployed Google Apps Script Web App URL in APPS_SCRIPT_URL inside index.html.');
+      }
+
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: Failed to reach Google Apps Script backend.`);
+      }
+
+      const data = await response.json();
+      if (!data.success) {
+        throw new Error(data.error || 'Backend returned an error.');
+      }
+      return data;
+    }
+
+    async function callAppsScriptGet(paramsObj) {
+      if (!isAppsScriptConfigured()) {
+        throw new Error('Please set your deployed Google Apps Script Web App URL in APPS_SCRIPT_URL inside index.html.');
+      }
+
+      const url = new URL(APPS_SCRIPT_URL);
+      Object.entries(paramsObj || {}).forEach(([k, v]) => {
+        if (v !== undefined && v !== null) {
+          url.searchParams.set(k, String(v));
+        }
+      });
+
+      const response = await fetch(url.toString(), { method: 'GET' });
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: Failed to load data from Google Sheets.`);
+      }
+
+      const data = await response.json();
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to read spreadsheet data.');
+      }
+      return data;
+    }
+
+    // -----------------------------------------------------------------------
+    // AUTHENTICATION & SESSION
+    // -----------------------------------------------------------------------
+    document.getElementById('quick-admin-btn').addEventListener('click', () => {
+      document.getElementById('login-id').value = 'Ismail';
+      document.getElementById('login-password').value = '12345';
+    });
+
+    document.getElementById('quick-dev-btn').addEventListener('click', () => {
+      document.getElementById('login-id').value = 'Towhid';
+      document.getElementById('login-password').value = '12345';
+    });
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const loginId = document.getElementById('login-id').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('login-error');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+
+      try {
+        await runWithLoading('Signing In...', 'Verifying credentials with Apps Script', async () => {
+          const res = await callAppsScriptPost({
+            action: 'login',
+            loginId,
+            password
+          });
+
+          state.user = res.user;
+          state.units = Array.isArray(res.units) ? res.units : [];
+          state.transactions = Array.isArray(res.transactions) ? res.transactions : [];
+          state.auditLogs = Array.isArray(res.auditLogs) ? res.auditLogs : [];
+        });
+
+        sessionStorage.setItem('runeen_session', JSON.stringify({
+          user: state.user
+        }));
+
+        enterPortal();
+      } catch (err) {
+        errEl.textContent = err.message || 'Login failed.';
+        errEl.classList.remove('hidden');
+      }
+    });
+
+    async function refreshAllDataFromBackend() {
+      if (!state.user) return;
+      await runWithLoading('Refreshing Data...', 'Fetching latest rows from Google Sheets', async () => {
+        const res = await callAppsScriptGet({
+          action: 'getAllData',
+          userId: state.user.id,
+          role: state.user.role
+        });
+        state.units = Array.isArray(res.units) ? res.units : [];
+        state.transactions = Array.isArray(res.transactions) ? res.transactions : [];
+        state.auditLogs = Array.isArray(res.auditLogs) ? res.auditLogs : [];
+        renderAllViews();
+      });
+    }
+
+    function enterPortal() {
+      const isDev = state.user && state.user.role === 'developer';
+
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+
+      document.getElementById('sidebar-user-name').textContent = state.user.name;
+      document.getElementById('sidebar-user-id').textContent = state.user.id;
+      document.getElementById('sidebar-user-role').textContent = state.user.role;
+      document.getElementById('mobile-role-badge').textContent = state.user.role;
+
+      document.getElementById('nav-audit-btn').classList.toggle('hidden', !isDev);
+      document.getElementById('ledger-audit-col-header').classList.toggle('hidden', !isDev);
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const monthStr = new Date().toISOString().slice(0, 7);
+      if (!document.getElementById('tx-date').value) {
+        document.getElementById('tx-date').value = todayStr;
+      }
+      if (!document.getElementById('stmt-month').value) {
+        document.getElementById('stmt-month').value = monthStr;
+      }
+
+      switchTab('dashboard');
+      renderAllViews();
+    }
+
+    function logoutUser() {
+      state.user = null;
+      sessionStorage.removeItem('runeen_session');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('login-password').value = '';
+    }
+
+    document.getElementById('sidebar-logout-btn').addEventListener('click', logoutUser);
+    document.getElementById('mobile-logout-btn').addEventListener('click', logoutUser);
+    document.getElementById('sidebar-refresh-btn').addEventListener('click', async () => {
+      try {
+        await refreshAllDataFromBackend();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    // Restore session if present
+    (async function restoreSession() {
+      const saved = sessionStorage.getItem('runeen_session');
+      if (!saved) return;
+      try {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.user && parsed.user.id && parsed.user.role) {
+          state.user = parsed.user;
+          await runWithLoading('Restoring Session...', 'Loading records from Google Sheets', async () => {
+            const res = await callAppsScriptGet({
+              action: 'getAllData',
+              userId: state.user.id,
+              role: state.user.role
+            });
+            state.units = Array.isArray(res.units) ? res.units : [];
+            state.transactions = Array.isArray(res.transactions) ? res.transactions : [];
+            state.auditLogs = Array.isArray(res.auditLogs) ? res.auditLogs : [];
+          });
+          enterPortal();
+        }
+      } catch (_) {
+        sessionStorage.removeItem('runeen_session');
+      }
+    })();
+
+    // -----------------------------------------------------------------------
+    // NAVIGATION & MOBILE SIDEBAR
+    // -----------------------------------------------------------------------
+    const tabMeta = {
+      dashboard: {
+        title: 'Dashboard',
+        subtitle: 'Runeen Foodstuff — Real-time AED goods supplied, paid & due tracking'
+      },
+      units: {
+        title: 'Units Directory',
+        subtitle: 'Add and manage units with address, mobile, and email'
+      },
+      ledger: {
+        title: 'Daily Entry & Ledger',
+        subtitle: 'Record daily goods taken and paid amounts in AED, export CSV, or print A4'
+      },
+      statement: {
+        title: 'Monthly & Daily Unit-Wise Statement',
+        subtitle: 'Generate, export CSV, and print A4 statements with due amounts'
+      },
+      audit: {
+        title: 'Developer Audit Logs',
+        subtitle: 'View exact date, time, and user ID for every added, edited, or deleted entry'
+      }
+    };
+
+    function switchTab(tabName) {
+      if (tabName === 'audit' && (!state.user || state.user.role !== 'developer')) {
+        tabName = 'dashboard';
+      }
+      state.activeTab = tabName;
+
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+      });
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.classList.toggle('bg-brand-600', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+
+      const meta = tabMeta[tabName] || tabMeta.dashboard;
+      document.getElementById('page-title').textContent = meta.title;
+      document.getElementById('page-subtitle').textContent = meta.subtitle;
+
+      closeMobileSidebar();
+      if (tabName === 'statement') {
+        renderStatement();
+      }
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function openMobileSidebar() {
+      document.getElementById('sidebar').classList.remove('-translate-x-full');
+    }
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+    }
+    document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+
+    // -----------------------------------------------------------------------
+    // CALCULATIONS & RENDERING
+    // -----------------------------------------------------------------------
+    function computeUnitTotals(unitId) {
+      let taken = 0;
+      let paid = 0;
+      state.transactions.forEach(tx => {
+        if (String(tx.unitId) === String(unitId)) {
+          taken += Number(tx.goodsTaken || 0);
+          paid += Number(tx.paidAmount || 0);
+        }
+      });
+      return {
+        taken,
+        paid,
+        due: taken - paid
+      };
+    }
+
+    function renderAllViews() {
+      populateUnitDropdowns();
+      renderDashboard();
+      renderUnitsTable();
+      renderLedgerTable();
+      renderStatement();
+      if (state.user && state.user.role === 'developer') {
+        renderAuditLogsTable();
+      }
+    }
+
+    function populateUnitDropdowns() {
+      const txUnitSelect = document.getElementById('tx-unit');
+      const filterUnitSelect = document.getElementById('ledger-filter-unit');
+      const stmtUnitSelect = document.getElementById('stmt-unit');
+
+      const prevTxVal = txUnitSelect.value;
+      const prevFilterVal = filterUnitSelect.value;
+      const prevStmtVal = stmtUnitSelect.value;
+
+      txUnitSelect.innerHTML = '<option value="">-- Select Unit --</option>' +
+        state.units.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
+
+      filterUnitSelect.innerHTML = '<option value="ALL">All Units</option>' +
+        state.units.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
+
+      stmtUnitSelect.innerHTML = state.units.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}</option>`).join('');
+
+      if (prevTxVal) txUnitSelect.value = prevTxVal;
+      if (prevFilterVal) filterUnitSelect.value = prevFilterVal;
+      if (prevStmtVal) stmtUnitSelect.value = prevStmtVal;
+    }
+
+    function renderDashboard() {
+      let totalTaken = 0;
+      let totalPaid = 0;
+      state.transactions.forEach(tx => {
+        totalTaken += Number(tx.goodsTaken || 0);
+        totalPaid += Number(tx.paidAmount || 0);
+      });
+      const totalDue = totalTaken - totalPaid;
+
+      document.getElementById('kpi-units-count').textContent = state.units.length;
+      document.getElementById('kpi-total-taken').textContent = formatAED(totalTaken);
+      document.getElementById('kpi-total-paid').textContent = formatAED(totalPaid);
+      document.getElementById('kpi-total-due').textContent = formatAED(totalDue);
+
+      const tbody = document.getElementById('dashboard-unit-summary-body');
+      if (!state.units.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No units registered yet. Add a unit from the Units Directory tab.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.units.map(u => {
+        const totals = computeUnitTotals(u.id);
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(u.name)}</td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHtml(u.mobile)}</td>
+            <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(u.email)}</td>
+            <td class="py-3 px-4 text-right font-semibold tabular-nums text-brand-700">${formatNumber(totals.taken)}</td>
+            <td class="py-3 px-4 text-right font-semibold tabular-nums text-emerald-700">${formatNumber(totals.paid)}</td>
+            <td class="py-3 px-4 text-right font-bold tabular-nums ${totals.due > 0 ? 'text-rose-700' : 'text-slate-700'}">${formatNumber(totals.due)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // UNITS CRUD WITH YES/NO POPUP & LOADING ANIMATION
+    // -----------------------------------------------------------------------
+    function resetUnitForm() {
+      document.getElementById('unit-edit-id').value = '';
+      document.getElementById('unit-form-title').textContent = 'Add New Unit';
+      document.getElementById('unit-submit-btn').textContent = 'Save Unit';
+      document.getElementById('unit-cancel-edit-btn').classList.add('hidden');
+      document.getElementById('unit-form').reset();
+    }
+
+    document.getElementById('unit-cancel-edit-btn').addEventListener('click', resetUnitForm);
+
+    document.getElementById('unit-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('unit-edit-id').value.trim();
+      const unitPayload = {
+        id: editId || `UNIT_${Date.now()}`,
+        name: document.getElementById('unit-name').value.trim(),
+        address: document.getElementById('unit-address').value.trim(),
+        mobile: document.getElementById('unit-mobile').value.trim(),
+        email: document.getElementById('unit-email').value.trim()
+      };
+
+      const isEdit = Boolean(editId);
+      openConfirmPopup({
+        badge: isEdit ? 'EDIT UNIT' : 'ADD UNIT',
+        badgeClass: isEdit ? 'bg-amber-500 text-white' : 'bg-brand-600 text-white',
+        title: isEdit ? 'Confirm Unit Update' : 'Confirm New Unit',
+        message: isEdit
+          ? 'Click Yes to update this unit in Google Sheets or No to cancel.'
+          : 'Click Yes to add this unit to Google Sheets or No to cancel.',
+        rows: [
+          { label: 'Unit Name', value: unitPayload.name },
+          { label: 'Address', value: unitPayload.address },
+          { label: 'Mobile', value: unitPayload.mobile },
+          { label: 'Email', value: unitPayload.email },
+          { label: 'Action By', value: `${state.user.id} (${formatNowTimestamp()})` }
+        ],
+        onYes: async () => {
+          try {
+            await runWithLoading(
+              isEdit ? 'Updating Unit...' : 'Saving Unit...',
+              'Writing unit record to Google Sheets',
+              async () => {
+                const res = await callAppsScriptPost({
+                  action: isEdit ? 'updateUnit' : 'addUnit',
+                  userId: state.user.id,
+                  role: state.user.role,
+                  unit: unitPayload
+                });
+
+                if (isEdit) {
+                  state.units = state.units.map(u => String(u.id) === String(editId) ? res.unit : u);
+                  state.transactions = state.transactions.map(tx =>
+                    String(tx.unitId) === String(editId) ? { ...tx, unitName: res.unit.name } : tx
+                  );
+                } else {
+                  state.units.push(res.unit);
+                }
+              }
+            );
+            resetUnitForm();
+            renderAllViews();
+          } catch (err) {
+            alert(err.message);
+          }
+        }
+      });
+    });
+
+    function startEditUnit(unitId) {
+      const unit = state.units.find(u => String(u.id) === String(unitId));
+      if (!unit) return;
+      document.getElementById('unit-edit-id').value = unit.id;
+      document.getElementById('unit-name').value = unit.name;
+      document.getElementById('unit-address').value = unit.address;
+      document.getElementById('unit-mobile').value = unit.mobile;
+      document.getElementById('unit-email').value = unit.email;
+      document.getElementById('unit-form-title').textContent = 'Edit Unit';
+      document.getElementById('unit-submit-btn').textContent = 'Update Unit';
+      document.getElementById('unit-cancel-edit-btn').classList.remove('hidden');
+      switchTab('units');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function confirmDeleteUnit(unitId) {
+      const unit = state.units.find(u => String(u.id) === String(unitId));
+      if (!unit) return;
+
+      openConfirmPopup({
+        badge: 'DELETE UNIT',
+        badgeClass: 'bg-rose-600 text-white',
+        title: 'Confirm Unit Deletion',
+        message: 'Are you sure you want to delete this unit? Click Yes to delete or No to cancel.',
+        rows: [
+          { label: 'Unit Name', value: unit.name },
+          { label: 'Mobile', value: unit.mobile },
+          { label: 'Email', value: unit.email },
+          { label: 'Deleted By', value: `${state.user.id} (${formatNowTimestamp()})` }
+        ],
+        onYes: async () => {
+          try {
+            await runWithLoading('Deleting Unit...', 'Removing unit from Google Sheets', async () => {
+              await callAppsScriptPost({
+                action: 'deleteUnit',
+                userId: state.user.id,
+                role: state.user.role,
+                unitId: unit.id
+              });
+              state.units = state.units.filter(u => String(u.id) !== String(unit.id));
+            });
+            renderAllViews();
+          } catch (err) {
+            alert(err.message);
+          }
+        }
+      });
+    }
+
+    document.getElementById('unit-search-input').addEventListener('input', renderUnitsTable);
+
+    function renderUnitsTable() {
+      const q = document.getElementById('unit-search-input').value.trim().toLowerCase();
+      const tbody = document.getElementById('units-table-body');
+
+      const filtered = state.units.filter(u =>
+        !q ||
+        String(u.name).toLowerCase().includes(q) ||
+        String(u.address).toLowerCase().includes(q) ||
+        String(u.mobile).toLowerCase().includes(q) ||
+        String(u.email).toLowerCase().includes(q)
+      );
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400">No matching units found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(u => {
+        const totals = computeUnitTotals(u.id);
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(u.name)}</td>
+            <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(u.address)}</td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-700">${escapeHtml(u.mobile)}</td>
+            <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(u.email)}</td>
+            <td class="py-3 px-4 text-right font-bold tabular-nums ${totals.due > 0 ? 'text-rose-700' : 'text-slate-700'}">${formatNumber(totals.due)}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <button type="button" onclick="startEditUnit('${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold mr-1 cursor-pointer">Edit</button>
+              <button type="button" onclick="confirmDeleteUnit('${escapeHtml(u.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // TRANSACTIONS CRUD, LEDGER FILTER, SORT, CSV EXPORT & PRINT A4
+    // -----------------------------------------------------------------------
+    function resetTxForm() {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      document.getElementById('tx-edit-id').value = '';
+      document.getElementById('tx-form-title').textContent = 'Record Daily Goods & Payment (AED)';
+      document.getElementById('tx-submit-btn').textContent = 'Add Entry';
+      document.getElementById('tx-cancel-edit-btn').classList.add('hidden');
+      document.getElementById('tx-date').value = todayStr;
+      document.getElementById('tx-goods-taken').value = '';
+      document.getElementById('tx-paid').value = '';
+      document.getElementById('tx-remarks').value = '';
+    }
+
+    document.getElementById('tx-cancel-edit-btn').addEventListener('click', resetTxForm);
+
+    document.getElementById('tx-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('tx-edit-id').value.trim();
+      const unitId = document.getElementById('tx-unit').value;
+      const unitObj = state.units.find(u => String(u.id) === String(unitId));
+      if (!unitObj) {
+        alert('Please select a valid unit.');
+        return;
+      }
+
+      const goodsTaken = Number(document.getElementById('tx-goods-taken').value || 0);
+      const paidAmount = Number(document.getElementById('tx-paid').value || 0);
+      const dateVal = document.getElementById('tx-date').value;
+      const remarksVal = document.getElementById('tx-remarks').value.trim();
+
+      const txPayload = {
+        id: editId || `TX_${Date.now()}`,
+        date: dateVal,
+        unitId: unitObj.id,
+        unitName: unitObj.name,
+        goodsTaken,
+        paidAmount,
+        remarks: remarksVal
+      };
+
+      const isEdit = Boolean(editId);
+      openConfirmPopup({
+        badge: isEdit ? 'EDIT ENTRY' : 'ADD ENTRY',
+        badgeClass: isEdit ? 'bg-amber-500 text-white' : 'bg-brand-600 text-white',
+        title: isEdit ? 'Confirm Ledger Entry Update' : 'Confirm New Ledger Entry',
+        message: isEdit
+          ? 'Click Yes to update this transaction or No to discard changes.'
+          : 'Click Yes to add this transaction to the ledger or No to cancel.',
+        rows: [
+          { label: 'Date', value: txPayload.date },
+          { label: 'Unit', value: txPayload.unitName },
+          { label: 'Goods Taken (AED)', value: formatAED(txPayload.goodsTaken) },
+          { label: 'Paid (AED)', value: formatAED(txPayload.paidAmount) },
+          { label: 'Remarks', value: txPayload.remarks || '-' },
+          { label: 'By User ID', value: `${state.user.id} (${formatNowTimestamp()})` }
+        ],
+        onYes: async () => {
+          try {
+            await runWithLoading(
+              isEdit ? 'Updating Entry...' : 'Saving Entry...',
+              'Syncing transaction with Google Sheets',
+              async () => {
+                const res = await callAppsScriptPost({
+                  action: isEdit ? 'updateTransaction' : 'addTransaction',
+                  userId: state.user.id,
+                  role: state.user.role,
+                  transaction: txPayload
+                });
+
+                if (isEdit) {
+                  state.transactions = state.transactions.map(t => String(t.id) === String(editId) ? res.transaction : t);
+                } else {
+                  state.transactions.push(res.transaction);
+                }
+              }
+            );
+            resetTxForm();
+            renderAllViews();
+          } catch (err) {
+            alert(err.message);
+          }
+        }
+      });
+    });
+
+    function startEditTransaction(txId) {
+      const tx = state.transactions.find(t => String(t.id) === String(txId));
+      if (!tx) return;
+      document.getElementById('tx-edit-id').value = tx.id;
+      document.getElementById('tx-date').value = tx.date;
+      document.getElementById('tx-unit').value = tx.unitId;
+      document.getElementById('tx-goods-taken').value = tx.goodsTaken;
+      document.getElementById('tx-paid').value = tx.paidAmount;
+      document.getElementById('tx-remarks').value = tx.remarks || '';
+      document.getElementById('tx-form-title').textContent = 'Edit Ledger Entry';
+      document.getElementById('tx-submit-btn').textContent = 'Update Entry';
+      document.getElementById('tx-cancel-edit-btn').classList.remove('hidden');
+      switchTab('ledger');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function confirmDeleteTransaction(txId) {
+      const tx = state.transactions.find(t => String(t.id) === String(txId));
+      if (!tx) return;
+
+      openConfirmPopup({
+        badge: 'DELETE ENTRY',
+        badgeClass: 'bg-rose-600 text-white',
+        title: 'Confirm Entry Deletion',
+        message: 'Click Yes to permanently delete this entry or No to cancel.',
+        rows: [
+          { label: 'Date', value: tx.date },
+          { label: 'Unit', value: tx.unitName },
+          { label: 'Goods Taken (AED)', value: formatAED(tx.goodsTaken) },
+          { label: 'Paid (AED)', value: formatAED(tx.paidAmount) },
+          { label: 'Deleted By', value: `${state.user.id} (${formatNowTimestamp()})` }
+        ],
+        onYes: async () => {
+          try {
+            await runWithLoading('Deleting Entry...', 'Removing transaction from Google Sheets', async () => {
+              await callAppsScriptPost({
+                action: 'deleteTransaction',
+                userId: state.user.id,
+                role: state.user.role,
+                transactionId: tx.id
+              });
+              state.transactions = state.transactions.filter(t => String(t.id) !== String(tx.id));
+            });
+            renderAllViews();
+          } catch (err) {
+            alert(err.message);
+          }
+        }
+      });
+    }
+
+    function getFilteredSortedTransactions() {
+      const unitFilter = document.getElementById('ledger-filter-unit').value;
+      const fromDate = document.getElementById('ledger-filter-from').value;
+      const toDate = document.getElementById('ledger-filter-to').value;
+      const search = document.getElementById('ledger-filter-search').value.trim().toLowerCase();
+
+      const filtered = state.transactions.filter(tx => {
+        if (unitFilter && unitFilter !== 'ALL' && String(tx.unitId) !== String(unitFilter)) return false;
+        if (fromDate && tx.date < fromDate) return false;
+        if (toDate && tx.date > toDate) return false;
+        if (search) {
+          const hay = `${tx.unitName} ${tx.remarks || ''} ${tx.date}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      const { field, dir } = state.ledgerSort;
+      const mult = dir === 'asc' ? 1 : -1;
+
+      return filtered.sort((a, b) => {
+        if (field === 'goodsTaken' || field === 'paidAmount') {
+          return (Number(a[field] || 0) - Number(b[field] || 0)) * mult;
+        }
+        return String(a[field] || '').localeCompare(String(b[field] || '')) * mult;
+      });
+    }
+
+    document.querySelectorAll('#ledger-print-container thead th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const field = th.dataset.sort;
+        if (state.ledgerSort.field === field) {
+          state.ledgerSort.dir = state.ledgerSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.ledgerSort.field = field;
+          state.ledgerSort.dir = 'asc';
+        }
+        renderLedgerTable();
+      });
+    });
+
+    ['ledger-filter-unit', 'ledger-filter-from', 'ledger-filter-to', 'ledger-filter-search'].forEach(id => {
+      document.getElementById(id).addEventListener('input', renderLedgerTable);
+      document.getElementById(id).addEventListener('change', renderLedgerTable);
+    });
+
+    document.getElementById('ledger-reset-filters-btn').addEventListener('click', () => {
+      document.getElementById('ledger-filter-unit').value = 'ALL';
+      document.getElementById('ledger-filter-from').value = '';
+      document.getElementById('ledger-filter-to').value = '';
+      document.getElementById('ledger-filter-search').value = '';
+      renderLedgerTable();
+    });
+
+    function renderLedgerTable() {
+      const isDev = state.user && state.user.role === 'developer';
+      document.getElementById('ledger-audit-col-header').classList.toggle('hidden', !isDev);
+
+      const rows = getFilteredSortedTransactions();
+      const tbody = document.getElementById('ledger-table-body');
+      const tfoot = document.getElementById('ledger-table-foot');
+
+      const colSpan = isDev ? 8 : 7;
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" class="py-8 text-center text-slate-400">No ledger transactions match the current filter.</td></tr>`;
+        tfoot.innerHTML = '';
+        return;
+      }
+
+      let sumTaken = 0;
+      let sumPaid = 0;
+
+      tbody.innerHTML = rows.map(tx => {
+        const taken = Number(tx.goodsTaken || 0);
+        const paid = Number(tx.paidAmount || 0);
+        const due = taken - paid;
+        sumTaken += taken;
+        sumPaid += paid;
+
+        const auditCell = isDev
+          ? `<td class="py-3 px-4 text-xs font-mono text-slate-600">${escapeHtml(tx.createdBy || state.user.id)}<br><span class="text-[11px] text-slate-400">${escapeHtml(tx.createdAt || '')}</span></td>`
+          : '';
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">${escapeHtml(tx.date)}</td>
+            <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(tx.unitName)}</td>
+            <td class="py-3 px-4 text-right font-semibold tabular-nums text-brand-700">${formatNumber(taken)}</td>
+            <td class="py-3 px-4 text-right font-semibold tabular-nums text-emerald-700">${formatNumber(paid)}</td>
+            <td class="py-3 px-4 text-right font-bold tabular-nums ${due > 0 ? 'text-rose-700' : 'text-slate-700'}">${formatNumber(due)}</td>
+            <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(tx.remarks || '-')}</td>
+            ${auditCell}
+            <td class="py-3 px-4 text-center whitespace-nowrap no-print">
+              <button type="button" onclick="startEditTransaction('${escapeHtml(tx.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold mr-1 cursor-pointer">Edit</button>
+              <button type="button" onclick="confirmDeleteTransaction('${escapeHtml(tx.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      const sumDue = sumTaken - sumPaid;
+      const devFooterCell = isDev ? '<td class="py-3 px-4"></td>' : '';
+      tfoot.innerHTML = `
+        <tr>
+          <td colspan="2" class="py-3.5 px-4 text-right uppercase text-xs tracking-wider text-slate-600">Total (AED)</td>
+          <td class="py-3.5 px-4 text-right tabular-nums text-brand-800">${formatNumber(sumTaken)}</td>
+          <td class="py-3.5 px-4 text-right tabular-nums text-emerald-800">${formatNumber(sumPaid)}</td>
+          <td class="py-3.5 px-4 text-right tabular-nums text-rose-800">${formatNumber(sumDue)}</td>
+          <td class="py-3.5 px-4"></td>
+          ${devFooterCell}
+          <td class="py-3.5 px-4 no-print"></td>
+        </tr>
+      `;
+    }
+
+    function downloadCsvFile(filename, csvString) {
+      const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    document.getElementById('ledger-export-csv-btn').addEventListener('click', async () => {
+      await runWithLoading('Exporting Ledger CSV...', 'Preparing filtered ledger rows', async () => {
+        const isDev = state.user && state.user.role === 'developer';
+        const rows = getFilteredSortedTransactions();
+        const headers = isDev
+          ? ['Date', 'Unit', 'Goods Taken (AED)', 'Paid (AED)', 'Due Amount (AED)', 'Remarks', 'Added By', 'Timestamp']
+          : ['Date', 'Unit', 'Goods Taken (AED)', 'Paid (AED)', 'Due Amount (AED)', 'Remarks'];
+
+        const lines = [headers.map(csvEscape).join(',')];
+        rows.forEach(tx => {
+          const taken = Number(tx.goodsTaken || 0);
+          const paid = Number(tx.paidAmount || 0);
+          const due = taken - paid;
+          const base = [tx.date, tx.unitName, taken.toFixed(2), paid.toFixed(2), due.toFixed(2), tx.remarks || ''];
+          if (isDev) {
+            base.push(tx.createdBy || '', tx.createdAt || '');
+          }
+          lines.push(base.map(csvEscape).join(','));
+        });
+
+        downloadCsvFile(`Runeen_Foodstuff_Ledger_${new Date().toISOString().slice(0, 10)}.csv`, lines.join('\r\n'));
+      });
+    });
+
+    document.getElementById('ledger-print-a4-btn').addEventListener('click', () => {
+      document.body.classList.remove('printing-statement');
+      document.body.classList.add('printing-ledger');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('printing-ledger');
+      }, 400);
+    });
+
+    // -----------------------------------------------------------------------
+    // MONTHLY & DAILY UNIT-WISE STATEMENT
+    // -----------------------------------------------------------------------
+    document.getElementById('stmt-mode').addEventListener('change', () => {
+      const mode = document.getElementById('stmt-mode').value;
+      const isSingle = mode === 'single-unit';
+      document.getElementById('stmt-unit-wrapper').classList.toggle('hidden', !isSingle);
+      document.getElementById('stmt-date-wrapper').classList.toggle('hidden', isSingle);
+      renderStatement();
+    });
+
+    document.getElementById('stmt-generate-btn').addEventListener('click', renderStatement);
+    document.getElementById('stmt-unit').addEventListener('change', renderStatement);
+    document.getElementById('stmt-month').addEventListener('change', renderStatement);
+    document.getElementById('stmt-specific-date').addEventListener('change', renderStatement);
+
+    function renderStatement() {
+      const mode = document.getElementById('stmt-mode').value;
+      const monthVal = document.getElementById('stmt-month').value || new Date().toISOString().slice(0, 7);
+      const specificDate = document.getElementById('stmt-specific-date').value;
+
+      document.getElementById('stmt-generated-at').textContent = formatNowTimestamp();
+
+      const thead = document.getElementById('stmt-table-head');
+      const tbody = document.getElementById('stmt-table-body');
+      const tfoot = document.getElementById('stmt-table-foot');
+      const cardsEl = document.getElementById('stmt-summary-cards');
+
+      if (mode === 'single-unit') {
+        const unitId = document.getElementById('stmt-unit').value;
+        const unit = state.units.find(u => String(u.id) === String(unitId));
+
+        if (!unit) {
+          document.getElementById('stmt-heading').textContent = 'Monthly Unit Statement';
+          document.getElementById('stmt-subheading').textContent = 'No unit available';
+          cardsEl.innerHTML = '';
+          thead.innerHTML = '';
+          tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">Please add a unit first.</td></tr>`;
+          tfoot.innerHTML = '';
+          return;
+        }
+
+        document.getElementById('stmt-heading').textContent = `Monthly Statement — ${unit.name}`;
+        document.getElementById('stmt-subheading').textContent = `Month: ${monthVal} | Mobile: ${unit.mobile} | Address: ${unit.address}`;
+
+        let openingTaken = 0;
+        let openingPaid = 0;
+        const monthRows = [];
+
+        state.transactions
+          .filter(tx => String(tx.unitId) === String(unit.id))
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+          .forEach(tx => {
+            if (tx.date < `${monthVal}-01`) {
+              openingTaken += Number(tx.goodsTaken || 0);
+              openingPaid += Number(tx.paidAmount || 0);
+            } else if (String(tx.date).startsWith(monthVal)) {
+              monthRows.push(tx);
+            }
+          });
+
+        const openingDue = openingTaken - openingPaid;
+        let monthTaken = 0;
+        let monthPaid = 0;
+        let runningDue = openingDue;
+
+        monthRows.forEach(tx => {
+          monthTaken += Number(tx.goodsTaken || 0);
+          monthPaid += Number(tx.paidAmount || 0);
+        });
+        const closingDue = openingDue + monthTaken - monthPaid;
+
+        cardsEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Opening Due</div>
+            <div class="text-base font-extrabold text-slate-900 mt-1 tabular-nums">${formatAED(openingDue)}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-brand-50/70 border border-brand-200">
+            <div class="text-[11px] font-bold uppercase text-brand-700">Month Goods Taken</div>
+            <div class="text-base font-extrabold text-brand-800 mt-1 tabular-nums">${formatAED(monthTaken)}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="text-[11px] font-bold uppercase text-emerald-700">Month Paid</div>
+            <div class="text-base font-extrabold text-emerald-800 mt-1 tabular-nums">${formatAED(monthPaid)}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200">
+            <div class="text-[11px] font-bold uppercase text-rose-700">Closing Due Amount</div>
+            <div class="text-base font-extrabold text-rose-800 mt-1 tabular-nums">${formatAED(closingDue)}</div>
+          </div>
+        `;
+
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-4">Date</th>
+            <th class="py-3 px-4">Remarks</th>
+            <th class="py-3 px-4 text-right">Goods Taken (AED)</th>
+            <th class="py-3 px-4 text-right">Paid (AED)</th>
+            <th class="py-3 px-4 text-right">Due Amount (AED)</th>
+          </tr>
+        `;
+
+        const rowsHtml = [
+          `<tr class="bg-slate-50/60 font-semibold">
+            <td class="py-3 px-4 font-mono text-xs">${escapeHtml(monthVal)}-01</td>
+            <td class="py-3 px-4 text-xs text-slate-600">Opening Balance</td>
+            <td class="py-3 px-4 text-right tabular-nums">-</td>
+            <td class="py-3 px-4 text-right tabular-nums">-</td>
+            <td class="py-3 px-4 text-right tabular-nums text-slate-800">${formatNumber(runningDue)}</td>
+          </tr>`
+        ];
+
+        monthRows.forEach(tx => {
+          const taken = Number(tx.goodsTaken || 0);
+          const paid = Number(tx.paidAmount || 0);
+          runningDue += (taken - paid);
+          rowsHtml.push(`
+            <tr>
+              <td class="py-3 px-4 font-mono text-xs text-slate-700">${escapeHtml(tx.date)}</td>
+              <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(tx.remarks || '-')}</td>
+              <td class="py-3 px-4 text-right font-semibold tabular-nums text-brand-700">${formatNumber(taken)}</td>
+              <td class="py-3 px-4 text-right font-semibold tabular-nums text-emerald-700">${formatNumber(paid)}</td>
+              <td class="py-3 px-4 text-right font-bold tabular-nums ${runningDue > 0 ? 'text-rose-700' : 'text-slate-700'}">${formatNumber(runningDue)}</td>
+            </tr>
+          `);
+        });
+
+        tbody.innerHTML = rowsHtml.join('');
+        tfoot.innerHTML = `
+          <tr>
+            <td colspan="2" class="py-3.5 px-4 text-right uppercase text-xs tracking-wider text-slate-600">Monthly Total (AED)</td>
+            <td class="py-3.5 px-4 text-right tabular-nums text-brand-800">${formatNumber(monthTaken)}</td>
+            <td class="py-3.5 px-4 text-right tabular-nums text-emerald-800">${formatNumber(monthPaid)}</td>
+            <td class="py-3.5 px-4 text-right tabular-nums text-rose-800">${formatNumber(closingDue)}</td>
+          </tr>
+        `;
+      } else {
+        // Daily Unit-Wise Summary (All Units)
+        document.getElementById('stmt-heading').textContent = specificDate
+          ? `Daily Unit-Wise Statement (${specificDate})`
+          : `Daily Unit-Wise Summary (${monthVal})`;
+        document.getElementById('stmt-subheading').textContent = 'Daily unit-wise Goods Taken (AED), Paid (AED), and Due Amount (AED)';
+
+        const matchingTx = state.transactions
+          .filter(tx => specificDate ? tx.date === specificDate : String(tx.date).startsWith(monthVal))
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.unitName).localeCompare(String(b.unitName)));
+
+        const groupedMap = new Map();
+        matchingTx.forEach(tx => {
+          const key = `${tx.date}__${tx.unitId}`;
+          if (!groupedMap.has(key)) {
+            groupedMap.set(key, {
+              date: tx.date,
+              unitName: tx.unitName,
+              goodsTaken: 0,
+              paidAmount: 0
+            });
+          }
+          const item = groupedMap.get(key);
+          item.goodsTaken += Number(tx.goodsTaken || 0);
+          item.paidAmount += Number(tx.paidAmount || 0);
+        });
+
+        const dailyUnitRows = Array.from(groupedMap.values());
+        let grandTaken = 0;
+        let grandPaid = 0;
+        dailyUnitRows.forEach(r => {
+          grandTaken += r.goodsTaken;
+          grandPaid += r.paidAmount;
+        });
+        const grandDue = grandTaken - grandPaid;
+
+        cardsEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-[11px] font-bold uppercase text-slate-500">Daily Unit Rows</div>
+            <div class="text-base font-extrabold text-slate-900 mt-1 tabular-nums">${dailyUnitRows.length}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-brand-50/70 border border-brand-200">
+            <div class="text-[11px] font-bold uppercase text-brand-700">Total Goods Taken</div>
+            <div class="text-base font-extrabold text-brand-800 mt-1 tabular-nums">${formatAED(grandTaken)}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="text-[11px] font-bold uppercase text-emerald-700">Total Paid</div>
+            <div class="text-base font-extrabold text-emerald-800 mt-1 tabular-nums">${formatAED(grandPaid)}</div>
+          </div>
+          <div class="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200">
+            <div class="text-[11px] font-bold uppercase text-rose-700">Total Due Amount</div>
+            <div class="text-base font-extrabold text-rose-800 mt-1 tabular-nums">${formatAED(grandDue)}</div>
+          </div>
+        `;
+
+        thead.innerHTML = `
+          <tr>
+            <th class="py-3 px-4">Date</th>
+            <th class="py-3 px-4">Unit Name</th>
+            <th class="py-3 px-4 text-right">Goods Taken (AED)</th>
+            <th class="py-3 px-4 text-right">Paid (AED)</th>
+            <th class="py-3 px-4 text-right">Due Amount (AED)</th>
+          </tr>
+        `;
+
+        if (!dailyUnitRows.length) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No unit transactions found for the selected period.</td></tr>`;
+        } else {
+          tbody.innerHTML = dailyUnitRows.map(r => {
+            const due = r.goodsTaken - r.paidAmount;
+            return `
+              <tr>
+                <td class="py-3 px-4 font-mono text-xs text-slate-700">${escapeHtml(r.date)}</td>
+                <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(r.unitName)}</td>
+                <td class="py-3 px-4 text-right font-semibold tabular-nums text-brand-700">${formatNumber(r.goodsTaken)}</td>
+                <td class="py-3 px-4 text-right font-semibold tabular-nums text-emerald-700">${formatNumber(r.paidAmount)}</td>
+                <td class="py-3 px-4 text-right font-bold tabular-nums ${due > 0 ? 'text-rose-700' : 'text-slate-700'}">${formatNumber(due)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        tfoot.innerHTML = `
+          <tr>
+            <td colspan="2" class="py-3.5 px-4 text-right uppercase text-xs tracking-wider text-slate-600">Grand Total (AED)</td>
+            <td class="py-3.5 px-4 text-right tabular-nums text-brand-800">${formatNumber(grandTaken)}</td>
+            <td class="py-3.5 px-4 text-right tabular-nums text-emerald-800">${formatNumber(grandPaid)}</td>
+            <td class="py-3.5 px-4 text-right tabular-nums text-rose-800">${formatNumber(grandDue)}</td>
+          </tr>
+        `;
+      }
+    }
+
+    document.getElementById('stmt-print-a4-btn').addEventListener('click', () => {
+      document.body.classList.remove('printing-ledger');
+      document.body.classList.add('printing-statement');
+      window.print();
+      setTimeout(() => {
+        document.body.classList.remove('printing-statement');
+      }, 400);
+    });
+
+    document.getElementById('stmt-export-csv-btn').addEventListener('click', async () => {
+      await runWithLoading('Exporting Statement CSV...', 'Generating statement spreadsheet', async () => {
+        const mode = document.getElementById('stmt-mode').value;
+        const monthVal = document.getElementById('stmt-month').value || new Date().toISOString().slice(0, 7);
+        const specificDate = document.getElementById('stmt-specific-date').value;
+
+        const lines = [['Date', 'Unit', 'Goods Taken (AED)', 'Paid (AED)', 'Due Amount (AED)'].map(csvEscape).join(',')];
+
+        if (mode === 'single-unit') {
+          const unitId = document.getElementById('stmt-unit').value;
+          const unit = state.units.find(u => String(u.id) === String(unitId));
+          let runningDue = 0;
+
+          state.transactions
+            .filter(tx => String(tx.unitId) === String(unitId))
+            .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+            .forEach(tx => {
+              const taken = Number(tx.goodsTaken || 0);
+              const paid = Number(tx.paidAmount || 0);
+              runningDue += (taken - paid);
+              if (String(tx.date).startsWith(monthVal)) {
+                lines.push([
+                  tx.date,
+                  unit ? unit.name : tx.unitName,
+                  taken.toFixed(2),
+                  paid.toFixed(2),
+                  runningDue.toFixed(2)
+                ].map(csvEscape).join(','));
+              }
+            });
+        } else {
+          const matchingTx = state.transactions.filter(tx =>
+            specificDate ? tx.date === specificDate : String(tx.date).startsWith(monthVal)
+          );
+          const grouped = new Map();
+          matchingTx.forEach(tx => {
+            const key = `${tx.date}__${tx.unitId}`;
+            if (!grouped.has(key)) {
+              grouped.set(key, { date: tx.date, unitName: tx.unitName, taken: 0, paid: 0 });
+            }
+            const g = grouped.get(key);
+            g.taken += Number(tx.goodsTaken || 0);
+            g.paid += Number(tx.paidAmount || 0);
+          });
+
+          grouped.forEach(g => {
+            lines.push([
+              g.date,
+              g.unitName,
+              g.taken.toFixed(2),
+              g.paid.toFixed(2),
+              (g.taken - g.paid).toFixed(2)
+            ].map(csvEscape).join(','));
+          });
+        }
+
+        downloadCsvFile(`Runeen_Foodstuff_Statement_${monthVal}.csv`, lines.join('\r\n'));
+      });
+    });
+
+    // -----------------------------------------------------------------------
+    // DEVELOPER AUDIT LOGS
+    // -----------------------------------------------------------------------
+    document.getElementById('audit-search-input').addEventListener('input', renderAuditLogsTable);
+
+    function renderAuditLogsTable() {
+      const q = document.getElementById('audit-search-input').value.trim().toLowerCase();
+      const tbody = document.getElementById('audit-table-body');
+
+      const filtered = state.auditLogs.filter(log =>
+        !q ||
+        String(log.timestamp || '').toLowerCase().includes(q) ||
+        String(log.actionType || '').toLowerCase().includes(q) ||
+        String(log.entityType || '').toLowerCase().includes(q) ||
+        String(log.actorId || '').toLowerCase().includes(q) ||
+        String(log.summary || '').toLowerCase().includes(q)
+      );
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No audit log entries found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(log => {
+        const actionColor = log.actionType === 'DELETE'
+          ? 'bg-rose-100 text-rose-800'
+          : log.actionType === 'EDIT'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-emerald-100 text-emerald-800';
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">${escapeHtml(log.timestamp)}</td>
+            <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${actionColor}">${escapeHtml(log.actionType)}</span></td>
+            <td class="py-3 px-4 text-xs font-semibold text-slate-600">${escapeHtml(log.entityType)}</td>
+            <td class="py-3 px-4 font-mono text-xs font-bold text-slate-900">${escapeHtml(log.actorId)}</td>
+            <td class="py-3 px-4 text-xs text-slate-700">${escapeHtml(log.summary)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // -----------------------------------------------------------------------
+    // PASSWORD-PROTECTED MASTER BACKEND DB CSV EXPORT
+    // -----------------------------------------------------------------------
+    function openMasterCsvModal() {
+      document.getElementById('master-csv-password').value = '';
+      document.getElementById('master-csv-error').classList.add('hidden');
+      document.getElementById('master-csv-error').textContent = '';
+      const m = document.getElementById('master-csv-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      document.getElementById('master-csv-password').focus();
+    }
+
+    function closeMasterCsvModal() {
+      const m = document.getElementById('master-csv-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    document.getElementById('top-master-csv-btn').addEventListener('click', openMasterCsvModal);
+    document.getElementById('mobile-master-csv-btn').addEventListener('click', openMasterCsvModal);
+    document.getElementById('master-csv-close').addEventListener('click', closeMasterCsvModal);
+    document.getElementById('master-csv-cancel').addEventListener('click', closeMasterCsvModal);
+
+    document.getElementById('master-csv-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const password = document.getElementById('master-csv-password').value;
+      const errEl = document.getElementById('master-csv-error');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+
+      try {
+        let masterData = null;
+        await runWithLoading('Verifying & Exporting Master DB...', 'Fetching full database from Google Sheets', async () => {
+          masterData = await callAppsScriptPost({
+            action: 'exportMasterCsv',
+            userId: state.user ? state.user.id : 'Ismail',
+            role: state.user ? state.user.role : 'admin',
+            password
+          });
+        });
+
+        const units = Array.isArray(masterData.units) ? masterData.units : [];
+        const transactions = Array.isArray(masterData.transactions) ? masterData.transactions : [];
+        const auditLogs = Array.isArray(masterData.auditLogs) ? masterData.auditLogs : [];
+
+        const csvParts = [];
+
+        csvParts.push('=== MASTER DATABASE: UNITS ===');
+        csvParts.push(['ID', 'Unit Name', 'Address', 'Mobile', 'Email', 'Created At', 'Created By', 'Updated At', 'Updated By'].map(csvEscape).join(','));
+        units.forEach(u => {
+          csvParts.push([u.id, u.name, u.address, u.mobile, u.email, u.createdAt, u.createdBy, u.updatedAt, u.updatedBy].map(csvEscape).join(','));
+        });
+
+        csvParts.push('');
+        csvParts.push('=== MASTER DATABASE: TRANSACTIONS ===');
+        csvParts.push(['ID', 'Date', 'Unit ID', 'Unit Name', 'Goods Taken (AED)', 'Paid (AED)', 'Due Amount (AED)', 'Remarks', 'Created At', 'Created By', 'Updated At', 'Updated By'].map(csvEscape).join(','));
+        transactions.forEach(t => {
+          const taken = Number(t.goodsTaken || 0);
+          const paid = Number(t.paidAmount || 0);
+          const due = taken - paid;
+          csvParts.push([t.id, t.date, t.unitId, t.unitName, taken.toFixed(2), paid.toFixed(2), due.toFixed(2), t.remarks, t.createdAt, t.createdBy, t.updatedAt, t.updatedBy].map(csvEscape).join(','));
+        });
+
+        csvParts.push('');
+        csvParts.push('=== MASTER DATABASE: AUDIT LOGS ===');
+        csvParts.push(['ID', 'Timestamp', 'Action', 'Entity Type', 'Entity ID', 'User ID', 'User Name', 'Summary'].map(csvEscape).join(','));
+        auditLogs.forEach(l => {
+          csvParts.push([l.id, l.timestamp, l.actionType, l.entityType, l.entityId, l.actorId, l.actorName, l.summary].map(csvEscape).join(','));
+        });
+
+        downloadCsvFile(`Runeen_Foodstuff_Master_DB_${new Date().toISOString().slice(0, 10)}.csv`, csvParts.join('\r\n'));
+        closeMasterCsvModal();
+      } catch (err) {
+        errEl.textContent = err.message || 'Invalid password.';
+        errEl.classList.remove('hidden');
+      }
+    });
+  </script>
+</body>
+</html>
