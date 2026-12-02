@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -243,7 +242,7 @@
             type="text"
             id="login-id"
             required
-            placeholder="Enter ID (Ismail or Towhid)"
+            placeholder="Enter User ID"
             class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:border-brand-600 focus:ring-2 focus:ring-brand-500/20 outline-none text-sm font-medium transition"
           />
         </div>
@@ -267,30 +266,8 @@
           type="submit"
           class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.99] text-white font-bold text-sm shadow-lg shadow-brand-600/25 transition cursor-pointer"
         >
-          Sign In to Portal
+          Login
         </button>
-
-        <div class="pt-3 border-t border-slate-100">
-          <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Quick Fill Role IDs</p>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              id="quick-admin-btn"
-              class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/50 transition cursor-pointer"
-            >
-              <div class="text-xs font-bold text-slate-800">Admin ID: Ismail</div>
-              <div class="text-[11px] text-slate-500">Ismail Morshed</div>
-            </button>
-            <button
-              type="button"
-              id="quick-dev-btn"
-              class="text-left p-2.5 rounded-xl border border-slate-200 hover:border-brand-300 hover:bg-brand-50/50 transition cursor-pointer"
-            >
-              <div class="text-xs font-bold text-slate-800">Dev ID: Towhid</div>
-              <div class="text-[11px] text-slate-500">MD Towhidul Islam</div>
-            </button>
-          </div>
-        </div>
       </form>
     </div>
   </div>
@@ -355,7 +332,7 @@
           <div class="text-xs text-slate-400 mt-1 font-mono">ID: <span id="sidebar-user-id" class="text-slate-200"></span></div>
           <div id="backend-status-pill" class="mt-2 inline-flex items-center gap-1.5 text-[11px] text-emerald-400">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span id="backend-status-text">Google Sheets Connected</span>
+            <span id="backend-status-text">GS Connected</span>
           </div>
         </div>
 
@@ -443,7 +420,7 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
             </svg>
-            Master DB CSV
+            MasDB CSV
           </button>
         </div>
       </div>
@@ -817,7 +794,7 @@
     // =======================================================================
     // CONFIGURATION: PASTE YOUR DEPLOYED GOOGLE APPS SCRIPT WEB APP URL HERE
     // =======================================================================
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzbQk5q-9NYxT29BT6q47F6hC_jvMKxD4kSwm5UNK05lwPWo1wSKPN07ljMlr01HP7B/exec';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/REPLACE_WITH_YOUR_DEPLOYMENT_ID/exec';
 
     const state = {
       user: null,
@@ -993,16 +970,6 @@
     // -----------------------------------------------------------------------
     // AUTHENTICATION & SESSION
     // -----------------------------------------------------------------------
-    document.getElementById('quick-admin-btn').addEventListener('click', () => {
-      document.getElementById('login-id').value = 'Ismail';
-      document.getElementById('login-password').value = '12345';
-    });
-
-    document.getElementById('quick-dev-btn').addEventListener('click', () => {
-      document.getElementById('login-id').value = 'Towhid';
-      document.getElementById('login-password').value = '12345';
-    });
-
     document.getElementById('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const loginId = document.getElementById('login-id').value.trim();
